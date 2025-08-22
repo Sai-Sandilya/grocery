@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Farmers2Flavours Admin</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+  <style>body{background:#f7f7f9}.container{max-width:900px}</style>
+</head>
+<body>
+  <div class="container py-5">
+    <h2 class="mb-4">Admin — Sellers</h2>
+    <div class="mb-3">
+      <label class="form-label">Admin Token</label>
+      <input class="form-control" id="token" placeholder="Enter ADMIN_TOKEN" />
+    </div>
+    <div class="d-flex gap-2 mb-3">
+      <button class="btn btn-primary" id="loadPending">Load Pending</button>
+      <button class="btn btn-secondary" id="loadActive">Load Active</button>
+    </div>
+    <div id="alert"></div>
+    <table class="table table-striped mt-3">
+      <thead><tr><th>Id</th><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <script>
+    const API = `${location.protocol}//${location.hostname}:8080/api`;
+    const rows = document.getElementById('rows');
+    const alertBox = document.getElementById('alert');
+    function show(type,msg){ alertBox.innerHTML = `<div class="alert alert-${type}">${msg}</div>`; }
+    function token(){ return document.getElementById('token').value.trim(); }
+    async function load(status){
+      rows.innerHTML = '';
+      try{
+        const res = await fetch(`${API}/admin/sellers?status=${encodeURIComponent(status)}`, { headers: { 'X-Admin-Token': token() }});
+        const data = await res.json();
+        if(!res.ok) throw new Error(data.error || 'Failed to load');
+        for(const s of data.sellers){
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${s.id}</td><td>${s.name}</td><td>${s.email}</td><td>${s.phone||''}</td><td>${s.status}</td><td>${s.status==='pending'?'<button class=\'btn btn-sm btn-success approve\' data-id=\''+s.id+'\'>Approve</button>':''}</td>`;
+          rows.appendChild(tr);
+        }
+      }catch(e){ show('danger', e.message); }
+    }
+    document.getElementById('loadPending').addEventListener('click', ()=>load('pending'));
+    document.getElementById('loadActive').addEventListener('click', ()=>load('active'));
+    rows.addEventListener('click', async (e)=>{
+      const btn = e.target.closest('.approve');
+      if(!btn) return;
+      const id = btn.getAttribute('data-id');
+      try{
+        const res = await fetch(`${API}/admin/sellers/${id}/approve`, { method:'POST', headers: { 'X-Admin-Token': token() }});
+        const data = await res.json();
+        if(!res.ok) throw new Error(data.error || 'Approve failed');
+        show('success','Seller approved');
+        load('pending');
+      }catch(err){ show('danger', err.message); }
+    });
+  </script>
+</body>
+</html>
+
+
